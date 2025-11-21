@@ -1,0 +1,318 @@
+import java.io.*;
+import java.util.*;
+
+class Book implements Comparable<Book> {
+    private int bookId;
+    private String title;
+    private String author;
+    private String category;
+    private boolean isIssued;
+
+    public Book(int bookId, String title, String author, String category, boolean isIssued) {
+        this.bookId = bookId;
+        this.title = title;
+        this.author = author;
+        this.category = category;
+        this.isIssued = isIssued;
+    }
+
+    public int getBookId() { return bookId; }
+    public String getTitle() { return title; }
+    public String getAuthor() { return author; }
+    public String getCategory() { return category; }
+    public boolean isIssued() { return isIssued; }
+
+    public void markAsIssued() { isIssued = true; }
+    public void markAsReturned() { isIssued = false; }
+
+    public void displayBookDetails() {
+        System.out.println("ID: " + bookId + ", Title: " + title + ", Author: " + author +
+                ", Category: " + category + ", Issued: " + isIssued);
+    }
+
+    // Comparable → Sort by title
+    @Override
+    public int compareTo(Book b) {
+        return this.title.compareToIgnoreCase(b.title);
+    }
+
+    @Override
+    public String toString() {
+        return bookId + "," + title + "," + author + "," + category + "," + isIssued;
+    }
+}
+
+class Member {
+    private int memberId;
+    private String name;
+    private String email;
+    private List<Integer> issuedBooks = new ArrayList<>();
+
+    public Member(int memberId, String name, String email, List<Integer> issuedBooks) {
+        this.memberId = memberId;
+        this.name = name;
+        this.email = email;
+        this.issuedBooks = issuedBooks;
+    }
+
+    public int getMemberId() { return memberId; }
+    public List<Integer> getIssuedBooks() { return issuedBooks; }
+
+    public void addIssuedBook(int bookId) {
+        issuedBooks.add(bookId);
+    }
+
+    public void returnIssuedBook(int bookId) {
+        issuedBooks.remove(Integer.valueOf(bookId));
+    }
+
+    public void displayMemberDetails() {
+        System.out.println("ID: " + memberId + ", Name: " + name + ", Email: " + email +
+                ", Books Issued: " + issuedBooks);
+    }
+
+    @Override
+    public String toString() {
+        return memberId + "," + name + "," + email + "," + issuedBooks.toString();
+    }
+}
+
+class LibraryManager {
+    Map<Integer, Book> books = new HashMap<>();
+    Map<Integer, Member> members = new HashMap<>();
+    Set<String> categories = new HashSet<>();
+
+    File bookFile = new File("books.txt");
+    File memberFile = new File("members.txt");
+
+    Scanner sc = new Scanner(System.in);
+
+    public LibraryManager() {
+        loadFromFile();
+    }
+
+    // ------------------ LOAD DATA FROM FILE ------------------
+    public void loadFromFile() {
+        try {
+            if (bookFile.exists()) {
+                BufferedReader br = new BufferedReader(new FileReader(bookFile));
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String[] p = line.split(",");
+                    int id = Integer.parseInt(p[0]);
+                    Book b = new Book(id, p[1], p[2], p[3], Boolean.parseBoolean(p[4]));
+                    books.put(id, b);
+                    categories.add(p[3]);
+                }
+                br.close();
+            }
+
+            if (memberFile.exists()) {
+                BufferedReader br = new BufferedReader(new FileReader(memberFile));
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String[] p = line.split(",");
+                    int id = Integer.parseInt(p[0]);
+                    String name = p[1];
+                    String email = p[2];
+
+                    List<Integer> issued = new ArrayList<>();
+                    if (p.length > 3) {
+                        String bookList = p[3].replace("[", "").replace("]", "");
+                        if (!bookList.isEmpty()) {
+                            for (String s : bookList.split(" ")) {
+                                issued.add(Integer.parseInt(s.trim()));
+                            }
+                        }
+                    }
+                    members.put(id, new Member(id, name, email, issued));
+                }
+                br.close();
+            }
+        } catch (Exception e) {
+            System.out.println("Error loading file: " + e);
+        }
+    }
+
+    // ------------------ SAVE TO FILE ------------------
+    public void saveToFile() {
+        try {
+            BufferedWriter bw = new BufferedWriter(new FileWriter(bookFile));
+            for (Book b : books.values())
+                bw.write(b.toString() + "\n");
+            bw.close();
+
+            BufferedWriter bw2 = new BufferedWriter(new FileWriter(memberFile));
+            for (Member m : members.values())
+                bw2.write(m.toString() + "\n");
+            bw2.close();
+
+        } catch (Exception e) {
+            System.out.println("Error saving file: " + e);
+        }
+    }
+
+    // ------------------ ADD BOOK ------------------
+    public void addBook() {
+        System.out.print("Enter Book Title: ");
+        String title = sc.nextLine();
+        System.out.print("Enter Author: ");
+        String author = sc.nextLine();
+        System.out.print("Enter Category: ");
+        String category = sc.nextLine();
+
+        int id = books.size() + 101;
+        Book b = new Book(id, title, author, category, false);
+        books.put(id, b);
+        categories.add(category);
+
+        saveToFile();
+        System.out.println("Book added with ID: " + id);
+    }
+
+    // ------------------ ADD MEMBER ------------------
+    public void addMember() {
+        System.out.print("Enter Member Name: ");
+        String name = sc.nextLine();
+        System.out.print("Enter Email: ");
+        String email = sc.nextLine();
+
+        int id = members.size() + 501;
+        Member m = new Member(id, name, email, new ArrayList<>());
+        members.put(id, m);
+
+        saveToFile();
+        System.out.println("Member added with ID: " + id);
+    }
+
+    // ------------------ ISSUE BOOK ------------------
+    public void issueBook() {
+        System.out.print("Enter Book ID: ");
+        int bookId = Integer.parseInt(sc.nextLine());
+        System.out.print("Enter Member ID: ");
+        int memberId = Integer.parseInt(sc.nextLine());
+
+        if (!books.containsKey(bookId)) {
+            System.out.println("Book not found!");
+            return;
+        }
+        if (!members.containsKey(memberId)) {
+            System.out.println("Member not found!");
+            return;
+        }
+
+        Book b = books.get(bookId);
+        Member m = members.get(memberId);
+
+        if (b.isIssued()) {
+            System.out.println("Book already issued!");
+            return;
+        }
+
+        b.markAsIssued();
+        m.addIssuedBook(bookId);
+
+        saveToFile();
+        System.out.println("Book issued successfully!");
+    }
+
+    // ------------------ RETURN BOOK ------------------
+    public void returnBook() {
+        System.out.print("Enter Book ID: ");
+        int bookId = Integer.parseInt(sc.nextLine());
+
+        if (!books.containsKey(bookId)) {
+            System.out.println("Book not found!");
+            return;
+        }
+
+        Book b = books.get(bookId);
+        if (!b.isIssued()) {
+            System.out.println("Book is not issued!");
+            return;
+        }
+
+        b.markAsReturned();
+
+        for (Member m : members.values()) {
+            if (m.getIssuedBooks().contains(bookId)) {
+                m.returnIssuedBook(bookId);
+                break;
+            }
+        }
+
+        saveToFile();
+        System.out.println("Book returned successfully!");
+    }
+
+    // ------------------ SEARCH BOOKS ------------------
+    public void searchBooks() {
+        System.out.print("Search by (title/author/category): ");
+        String key = sc.nextLine().toLowerCase();
+
+        books.values().stream()
+                .filter(b -> b.getTitle().toLowerCase().contains(key)
+                        || b.getAuthor().toLowerCase().contains(key)
+                        || b.getCategory().toLowerCase().contains(key))
+                .forEach(Book::displayBookDetails);
+    }
+
+    // ------------------ SORT BOOKS ------------------
+    public void sortBooks() {
+        System.out.println("1. Sort by Title");
+        System.out.println("2. Sort by Author");
+        int ch = Integer.parseInt(sc.nextLine());
+
+        List<Book> list = new ArrayList<>(books.values());
+
+        if (ch == 1)
+            Collections.sort(list);
+        else
+            list.sort(Comparator.comparing(Book::getAuthor));
+
+        for (Book b : list)
+            b.displayBookDetails();
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        LibraryManager lm = new LibraryManager();
+        Scanner sc = new Scanner(System.in);
+
+        while (true) {
+            System.out.println("\n--- City Library Digital Management System ---");
+            System.out.println("1. Add Book");
+            System.out.println("2. Add Member");
+            System.out.println("3. Issue Book");
+            System.out.println("4. Return Book");
+            System.out.println("5. Search Books");
+            System.out.println("6. Sort Books");
+            System.out.println("7. Exit");
+            System.out.print("Enter choice: ");
+
+            int choice;
+            try {
+                choice = Integer.parseInt(sc.nextLine());
+            } catch (Exception e) {
+                System.out.println("Invalid input!");
+                continue;
+            }
+
+            switch (choice) {
+                case 1 -> lm.addBook();
+                case 2 -> lm.addMember();
+                case 3 -> lm.issueBook();
+                case 4 -> lm.returnBook();
+                case 5 -> lm.searchBooks();
+                case 6 -> lm.sortBooks();
+                case 7 -> {
+                    lm.saveToFile();
+                    System.out.println("Exiting...");
+                    return;
+                }
+                default -> System.out.println("Invalid choice!");
+            }
+        }
+    }
+}
